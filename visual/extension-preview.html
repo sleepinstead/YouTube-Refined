@@ -83,6 +83,7 @@ button { cursor: pointer; }
   padding: 4px 0;
   border: 0;
   background: none;
+  color: inherit;
   font-size: 12px; font-weight: 500;
   text-decoration: underline; text-decoration-color: var(--track); text-underline-offset: 3px;
 }
@@ -240,6 +241,16 @@ button { cursor: pointer; }
 }
 .textarea::placeholder { color: var(--muted); }
 .hint { margin: 4px 8px 8px; color: var(--muted); font-size: 12px; }
+
+/* Updater */
+.updater-open { margin: 4px 8px 8px; padding: 0 12px; }
+.in-tab .updater { height: auto; }
+.updater-body { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 6px 16px 20px; }
+.updater-message { margin: 0; font-size: 15px; font-weight: 600; }
+.updater-body .row-desc { margin: -6px 0 0; }
+.updater-body .row-desc:empty { display: none; }
+.btn-main { padding: 0 14px; border-color: var(--ink); background: var(--ink); color: var(--on-ink); }
+.btn-main:hover:not(:disabled) { background: var(--ink); opacity: 0.85; }
 
 /* Footer */
 .foot { display: flex; align-items: center; gap: 14px; padding: 8px 16px; border-top: 1px solid var(--line); }
@@ -634,6 +645,12 @@ Channel name" aria-describedby="block-blockedChannelsNote"></textarea>
             <span class="row-text"><span class="row-title">Hide mini-sidebar</span><span class="row-desc" id="layout-hideSidebarNote">Removes the narrow strip of icons. The menu button still works.</span></span>
             <span class="switch"><input id="layout-hideSidebar" type="checkbox" role="switch" aria-describedby="layout-hideSidebarNote"><span class="track"></span></span>
           </label>
+          <h2 class="group-label">Updates</h2>
+          <label class="row" for="layout-checkForUpdates">
+            <span class="row-text"><span class="row-title">Look for updates</span><span class="row-desc" id="layout-checkForUpdatesNote">Asks GitHub about once a day.</span></span>
+            <span class="switch"><input id="layout-checkForUpdates" type="checkbox" role="switch" aria-describedby="layout-checkForUpdatesNote" checked=""><span class="track"></span></span>
+          </label>
+          <button id="layout-openUpdater" class="btn updater-open" type="button">Check now</button>
         </div>
       </div>
 

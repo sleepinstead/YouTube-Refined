@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" class="in-tab">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Update YouTube Refined</title>
+    <link rel="icon" href="../../icons/icon32.png" />
+    <link rel="stylesheet" href="../popup/popup.css" />
+  </head>
+  <body>
+    <main class="popup updater">
+      <header class="head">
+        <img class="logo" src="../../icons/icon48.png" alt="" />
+        <h1 class="name">Update YouTube Refined</h1>
+      </header>
+      <div class="updater-body">
+        <p id="message" class="updater-message" role="status" aria-live="polite">Asking GitHub for the newest version…</p>
+        <p id="detail" class="row-desc"></p>
+        <button id="action" class="btn btn-main" type="button" hidden></button>
+        <a id="notes" class="link" target="_blank" rel="noreferrer" hidden>See what’s new</a>
+      </div>
+    </main>
+
+    <script src="../core/updates.js"></script>
+    <script src="install.js"></script>
+    <script src="update.js"></script>
+  </body>
+</html>

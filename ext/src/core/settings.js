@@ -92,6 +92,9 @@
     gridColumnsEnabled: toggle(true),
     columns: count(4, 1, 10),
     hideSidebar: toggle(false),
+
+    // Updates
+    checkForUpdates: toggle(true),
   };
 
   YTC.defaults = () => Object.fromEntries(

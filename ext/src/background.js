@@ -1,5 +1,5 @@
-/** Service worker: redirects Shorts before they load, shows the paused badge and handles the keyboard shortcut. */
-importScripts('core/settings.js', 'core/shorts-url.js');
+/** Service worker: redirects Shorts before they load, shows the badge, looks for updates and handles the keyboard shortcut. */
+importScripts('core/settings.js', 'core/shorts-url.js', 'core/updates.js');
 
 const { YTC } = globalThis;
 let queue = Promise.resolve();
@@ -14,8 +14,12 @@ async function sync() {
   });
 
   await chrome.action.setBadgeBackgroundColor({ color: '#6b6b6b' });
-  await chrome.action.setBadgeText({ text: settings.enabled ? '' : 'OFF' });
-  await chrome.action.setTitle({ title: settings.enabled ? 'YouTube Refined' : 'YouTube Refined (paused)' });
+  const update = settings.checkForUpdates && await YTC.updates.available();
+  const [text, title] = (!settings.enabled && ['OFF', 'YouTube Refined (paused)'])
+    || (update && ['NEW', `YouTube Refined (version ${update} is available)`])
+    || ['', 'YouTube Refined'];
+  await chrome.action.setBadgeText({ text });
+  await chrome.action.setTitle({ title });
 }
 
 /** One at a time, so quick changes cannot finish out of order. */
@@ -39,15 +43,29 @@ async function splitLiveChat(reason) {
   await chrome.storage.local.set({ liveChatSplit: true });
 }
 
+/** The updater page closes when the extension restarts, so it is opened again to say that it worked. */
+async function confirmUpdate() {
+  const { updatedFrom } = await chrome.storage.local.get('updatedFrom');
+  if (!updatedFrom) return;
+  await chrome.storage.local.remove('updatedFrom');
+  if (updatedFrom !== YTC.updates.current()) await chrome.tabs.create({ url: chrome.runtime.getURL('src/update/update.html#done') });
+}
+
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   await splitLiveChat(reason).catch((error) => console.error('[youtube-refined] migration failed', error));
   await queueSync();
+  await confirmUpdate();
 });
 
-chrome.runtime.onStartup.addListener(queueSync);
+chrome.runtime.onStartup.addListener(async () => {
+  await queueSync();
+  const { checkForUpdates } = YTC.sanitizeAll(await chrome.storage.sync.get('checkForUpdates'));
+  if (checkForUpdates) await YTC.updates.checkDaily();
+});
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'sync' && ['enabled', 'blockShorts', 'shortsLinks'].some((key) => key in changes)) queueSync();
+  const watched = area === 'sync' ? ['enabled', 'blockShorts', 'shortsLinks', 'checkForUpdates'] : ['update'];
+  if (watched.some((key) => key in changes)) queueSync();
 });
 
 chrome.commands.onCommand.addListener(async (command) => {

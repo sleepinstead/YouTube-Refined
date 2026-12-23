@@ -112,21 +112,42 @@
   }
 
   let notice = '';
+  /** The version GitHub has, when it is newer than this one. */
+  let update = null;
+  let bannerAction = null;
 
   function renderBanner() {
     const message = notice
       || (!settings.enabled && 'Paused. YouTube looks the way it normally does.')
       || (page.stale && 'This tab was open before YouTube Refined was installed or updated.')
+      || (update && `Version ${update} is available.`)
       || '';
     $('banner').hidden = !message;
     $('bannerText').textContent = message;
-    $('bannerAction').hidden = Boolean(notice) || !settings.enabled || !page.stale;
+
+    const quiet = notice || !settings.enabled;
+    bannerAction = (!quiet && page.stale && reloadTab) || (!quiet && update && openUpdater) || null;
+    $('bannerAction').hidden = !bannerAction;
+    $('bannerAction').textContent = bannerAction === openUpdater ? 'Update' : 'Reload tab';
   }
 
-  $('bannerAction').addEventListener('click', async () => {
+  async function reloadTab() {
     await chrome.tabs.reload(page.tabId);
     close();
-  });
+  }
+
+  async function openUpdater() {
+    await chrome.tabs.create({ url: chrome.runtime.getURL('src/update/update.html') });
+    if (!document.documentElement.classList.contains('in-tab')) close();
+  }
+
+  async function lookForUpdate() {
+    update = settings.checkForUpdates ? await YTC.updates.checkDaily().catch(() => null) : null;
+    renderBanner();
+  }
+
+  $('bannerAction').addEventListener('click', () => bannerAction?.());
+  $('openUpdater').addEventListener('click', openUpdater);
 
   /* -------------------------------------------------------------- controls */
 
@@ -272,5 +293,8 @@
     }
   });
 
-  load().then(refreshPage);
+  load().then(() => {
+    refreshPage();
+    lookForUpdate();
+  });
 })();

@@ -231,6 +231,12 @@
             <span class="row-text"><span class="row-title">Hide mini-sidebar</span><span class="row-desc" id="hideSidebarNote">Removes the narrow strip of icons. The menu button still works.</span></span>
             <span class="switch"><input id="hideSidebar" data-setting="hideSidebar" type="checkbox" role="switch" aria-describedby="hideSidebarNote" /><span class="track"></span></span>
           </label>
+          <h2 class="group-label">Updates</h2>
+          <label class="row" for="checkForUpdates">
+            <span class="row-text"><span class="row-title">Look for updates</span><span class="row-desc" id="checkForUpdatesNote">Asks GitHub about once a day.</span></span>
+            <span class="switch"><input id="checkForUpdates" data-setting="checkForUpdates" type="checkbox" role="switch" aria-describedby="checkForUpdatesNote" /><span class="track"></span></span>
+          </label>
+          <button id="openUpdater" class="btn updater-open" type="button">Check now</button>
         </div>
       </div>
 
@@ -244,6 +250,7 @@
     </main>
 
     <script src="../core/settings.js"></script>
+    <script src="../core/updates.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

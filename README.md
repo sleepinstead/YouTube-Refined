@@ -47,6 +47,14 @@ The home feed starts at four columns. Choose from one to ten, depending on your 
 
 ![YouTube Refined settings in light mode](visual/light.webp)
 
+## Updating
+
+The popup tells you when a new version is out, and the toolbar icon shows **NEW**. Click **Update**, then choose the folder you loaded the extension from. YouTube Refined downloads the new files from this repository, replaces the old ones and restarts. Your settings are kept, and it remembers the folder for next time. Chrome may ask you to allow access to the folder again.
+
+You can also look for a new version yourself with **Check now** on the **Layout** tab. If you've edited any of the extension's files, the updater warns you before replacing them.
+
+If your popup has no **Look for updates** switch, your copy is from before the updater. Download the newest ZIP once and replace the files in your folder.
+
 ## Moving your settings
 
 Click **Export** at the bottom of the popup to save your settings to a file. On another computer, click **Import** and choose that file. **Reset** puts everything back to how it was when you installed the extension.
@@ -67,4 +75,4 @@ node --test tests/*.test.mjs
 
 Some tests run in headless Chrome. If Chrome isn't in its usual place, set `CHROME_PATH`.
 
-YouTube Refined doesn't track what you watch or collect personal data. It's released under the [MIT License](LICENSE).
+YouTube Refined doesn't track what you watch or collect personal data. The only thing it contacts is GitHub, about once a day, to see if there's a new version. Like any website, GitHub can see your IP address when that happens. You can switch this off under **Look for updates** on the **Layout** tab. It's released under the [MIT License](LICENSE).

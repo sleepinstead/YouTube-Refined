@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const source = (path) => readFileSync(new URL(`../ext/src/${path}`, import.meta.url), 'utf8');
 
-function worker({ sync = {}, local = {} } = {}) {
+function worker({ sync = {}, local = {}, version = '0.0.2', newest = version } = {}) {
   const events = {};
   const event = (name) => ({ addListener: (listener) => { events[name] = listener; } });
   const area = (data) => ({
@@ -14,11 +14,25 @@ function worker({ sync = {}, local = {} } = {}) {
     set: async (values) => { Object.assign(data, values); },
     remove: async (key) => { delete data[key]; },
   });
-  const state = { sync, local, rules: [], badge: null };
-  const context = vm.createContext({ console, URL });
+  const state = { sync, local, rules: [], badge: null, opened: [], requests: 0 };
+  const context = vm.createContext({
+    console,
+    URL,
+    fetch: async () => {
+      state.requests += 1;
+      return { ok: true, status: 200, json: async () => ({ tag_name: `v${newest}` }) };
+    },
+  });
   context.chrome = {
     storage: { sync: area(sync), local: area(local), onChanged: event('changed') },
-    runtime: { onInstalled: event('installed'), onStartup: event('startup') },
+    runtime: {
+      onInstalled: event('installed'),
+      onStartup: event('startup'),
+      getManifest: () => ({ version }),
+      getURL: (path) => path,
+    },
+    management: { getSelf: async () => ({ installType: 'development' }) },
+    tabs: { create: async ({ url }) => { state.opened.push(url); } },
     commands: { onCommand: event('command') },
     action: { setBadgeBackgroundColor: async () => {}, setBadgeText: async ({ text }) => { state.badge = text; }, setTitle: async () => {} },
     declarativeNetRequest: {
@@ -57,4 +71,28 @@ test('Shorts rules and the badge follow the settings', async () => {
   await events.startup();
   assert.equal(state.rules.length, 0);
   assert.equal(state.badge, 'OFF');
+});
+
+test('a newer release is looked for once a day, and shown on the icon', async () => {
+  const { events, state } = worker({ newest: '0.0.3' });
+  await events.startup();
+  await events.startup();
+  assert.equal(state.requests, 1);
+  await events.changed({ update: {} }, 'local');
+  await events.startup();
+  assert.equal(state.badge, 'NEW');
+});
+
+test('nothing is asked when looking for updates is switched off', async () => {
+  const { events, state } = worker({ sync: { checkForUpdates: false }, newest: '0.0.3' });
+  await events.startup();
+  assert.equal(state.requests, 0);
+  assert.equal(state.badge, '');
+});
+
+test('the updater page returns once after an update', async () => {
+  const { events, state } = worker({ version: '0.0.3', local: { updatedFrom: '0.0.2' } });
+  await events.installed({ reason: 'update' });
+  await events.installed({ reason: 'update' });
+  assert.deepEqual(state.opened, ['src/update/update.html#done']);
 });
