@@ -1,83 +1,57 @@
-/** Blocks Shorts at the network layer using declarativeNetRequest. */
+/** Service worker: redirects Shorts before they load, shows the paused badge and handles the keyboard shortcut. */
+importScripts('core/settings.js', 'core/shorts-url.js');
 
-const RULE_ID = 1;
-const BLOCK_SHORTS_KEY = 'blockShorts';
-let syncQueue = Promise.resolve();
+const { YTC } = globalThis;
+let queue = Promise.resolve();
 
-const SHORTS_URL_REGEX =
-  '^https?://([a-z0-9-]+\\.)*youtube\\.com/(?:[^/?#]+/)*(?:shorts|reel)(?:/|[?#]|$)';
-
-function buildRule() {
-  return {
-    id: RULE_ID,
-    priority: 1,
-    action: {
-      type: 'redirect',
-      redirect: {
-        transform: {
-          scheme: 'https',
-          host: 'www.youtube.com',
-          path: '/',
-          query: '',
-        },
-      },
-    },
-    condition: { regexFilter: SHORTS_URL_REGEX, resourceTypes: ['main_frame'] },
-  };
-}
-
-async function syncRules() {
-  const { [BLOCK_SHORTS_KEY]: blockShorts = true } = await chrome.storage.sync.get({
-    [BLOCK_SHORTS_KEY]: true,
-  });
+async function sync() {
+  const settings = YTC.sanitizeAll(await chrome.storage.sync.get(null));
 
   const existing = await chrome.declarativeNetRequest.getDynamicRules();
+  await chrome.declarativeNetRequest.updateDynamicRules({
+    removeRuleIds: existing.map((rule) => rule.id),
+    addRules: settings.enabled && settings.blockShorts ? YTC.shortsRules(settings.shortsLinks) : [],
+  });
 
-  if (!blockShorts) {
-    if (existing.length) {
-      await chrome.declarativeNetRequest.updateDynamicRules({
-        removeRuleIds: existing.map((rule) => rule.id),
-      });
-    }
-    return;
-  }
-
-  const current = existing.find((rule) => rule.id === RULE_ID);
-  const transform = current?.action?.redirect?.transform;
-  const ruleIsCurrent =
-    existing.length === 1 &&
-    current?.priority === 1 &&
-    current.action?.type === 'redirect' &&
-    transform?.scheme === 'https' &&
-    transform.host === 'www.youtube.com' &&
-    transform.path === '/' &&
-    transform.query === '' &&
-    current.condition?.regexFilter === SHORTS_URL_REGEX &&
-    current.condition.resourceTypes?.length === 1 &&
-    current.condition.resourceTypes[0] === 'main_frame';
-  if (ruleIsCurrent) return;
-
-  if (existing.length) {
-    await chrome.declarativeNetRequest.updateDynamicRules({
-      removeRuleIds: existing.map((rule) => rule.id),
-    });
-  }
-
-  await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [buildRule()] });
+  await chrome.action.setBadgeBackgroundColor({ color: '#6b6b6b' });
+  await chrome.action.setBadgeText({ text: settings.enabled ? '' : 'OFF' });
+  await chrome.action.setTitle({ title: settings.enabled ? 'YouTube Refined' : 'YouTube Refined (paused)' });
 }
 
-function runSync() {
-  syncQueue = syncQueue
-    .then(syncRules)
-    .catch((error) => console.error('[youtube-refined] rule sync failed', error));
-  return syncQueue;
+/** One at a time, so quick changes cannot finish out of order. */
+function queueSync() {
+  queue = queue.then(sync).catch((error) => console.error('[youtube-refined] sync failed', error));
+  return queue;
 }
 
-chrome.runtime.onInstalled.addListener(runSync);
-chrome.runtime.onStartup.addListener(runSync);
+/**
+ * One switch used to hide both the suggested videos and the live chat. Runs once per installation,
+ * and goes by a stored marker because version numbers have been restarted.
+ */
+async function splitLiveChat(reason) {
+  const { liveChatSplit } = await chrome.storage.local.get('liveChatSplit');
+  if (liveChatSplit) return;
+  const stored = await chrome.storage.sync.get(['hideRecommendations', 'hideLiveChat']);
+  if (reason === 'update' && stored.hideRecommendations === true && stored.hideLiveChat === undefined) {
+    await chrome.storage.sync.set({ hideLiveChat: true });
+  }
+  await chrome.storage.local.remove('gridHint');
+  await chrome.storage.local.set({ liveChatSplit: true });
+}
 
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'sync' && BLOCK_SHORTS_KEY in changes) runSync();
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
+  await splitLiveChat(reason).catch((error) => console.error('[youtube-refined] migration failed', error));
+  await queueSync();
 });
 
-runSync();
+chrome.runtime.onStartup.addListener(queueSync);
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync' && ['enabled', 'blockShorts', 'shortsLinks'].some((key) => key in changes)) queueSync();
+});
+
+chrome.commands.onCommand.addListener(async (command) => {
+  if (command !== 'toggle-enabled') return;
+  const { enabled } = YTC.sanitizeAll(await chrome.storage.sync.get('enabled'));
+  await chrome.storage.sync.set({ enabled: !enabled });
+});

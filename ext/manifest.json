@@ -1,15 +1,18 @@
 {
   "manifest_version": 3,
   "name": "YouTube Refined",
-  "version": "1.2.0",
-  "description": "Refine your YouTube feed and watch page.",
+  "version": "0.0.1",
+  "description": "Choose what you see on YouTube: hide Shorts, comments and clutter, set the grid, and pick your speed and quality.",
+  "homepage_url": "https://github.com/sleepinstead/YouTube-Refined",
   "minimum_chrome_version": "111",
   "permissions": [
     "storage",
     "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
-    "*://*.youtube.com/*"
+    "*://www.youtube.com/*",
+    "*://m.youtube.com/*",
+    "*://youtube.com/*"
   ],
   "background": {
     "service_worker": "src/background.js"
@@ -24,36 +27,45 @@
       "128": "icons/icon128.png"
     }
   },
+  "options_ui": {
+    "page": "src/popup/popup.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "toggle-enabled": {
+      "suggested_key": {
+        "default": "Alt+Shift+Y"
+      },
+      "description": "Pause or resume YouTube Refined"
+    }
+  },
   "content_scripts": [
     {
       "matches": [
-        "*://*.youtube.com/*"
+        "*://www.youtube.com/*"
+      ],
+      "css": [
+        "src/content/refined.css"
       ],
       "js": [
         "src/core/settings.js",
-        "src/core/style.js",
-        "src/core/shorts.js",
-        "src/core/topics.js",
-        "src/core/memberships.js",
-        "src/core/mixes.js",
-        "src/core/feed-filters.js",
+        "src/core/shorts-url.js",
+        "src/core/filters.js",
         "src/core/grid.js",
-        "src/core/runtime.js",
-        "src/content.js"
+        "src/content/navbar.js",
+        "src/content/main.js"
       ],
-      "run_at": "document_start",
-      "all_frames": false
+      "run_at": "document_start"
     },
     {
       "matches": [
-        "*://*.youtube.com/*"
+        "*://www.youtube.com/*"
       ],
       "js": [
-        "src/page/quality.js"
+        "src/page/player.js"
       ],
       "world": "MAIN",
-      "run_at": "document_start",
-      "all_frames": false
+      "run_at": "document_start"
     }
   ],
   "icons": {

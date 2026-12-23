@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Page tests</title>
+    <link rel="stylesheet" href="../ext/src/content/refined.css" />
+    <script>
+      /* Just enough of the extension API for main.js. */
+      const stored = {};
+      const listeners = [];
+      let ask;
+      globalThis.chrome = {
+        storage: {
+          sync: { get: async () => ({ ...stored }) },
+          onChanged: { addListener: (listener) => listeners.push(listener) },
+        },
+        runtime: { onMessage: { addListener: (listener) => { ask = listener; } } },
+      };
+      /* Headless Chrome draws no frames while dumping a page, so frame callbacks would never run. */
+      globalThis.requestAnimationFrame = (callback) => setTimeout(callback, 0);
+      globalThis.cancelAnimationFrame = clearTimeout;
+      function change(values) {
+        const changes = Object.fromEntries(Object.entries(values).map(([key, newValue]) => [key, { newValue }]));
+        for (const listener of listeners) listener(changes, 'sync');
+      }
+    </script>
+    <script src="../ext/src/core/settings.js"></script>
+    <script src="../ext/src/core/shorts-url.js"></script>
+    <script src="../ext/src/core/filters.js"></script>
+    <script src="../ext/src/core/grid.js"></script>
+    <script src="../ext/src/content/navbar.js"></script>
+    <script src="../ext/src/content/main.js"></script>
+  </head>
+  <body>
+    <ytd-masthead><div id="end"><div id="buttons"><button id="avatar-btn"></button></div></div></ytd-masthead>
+    <div id="stage"></div>
+    <script>
+      const stage = document.getElementById('stage');
+      const results = [];
+      const cases = [];
+      const check = (name, run) => cases.push({ name, run });
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+      const equal = (actual, expected, what = 'value') => {
+        if (actual !== expected) throw new Error(`${what}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+      };
+      const shown = (id) => document.getElementById(id).checkVisibility();
+
+      /* Markup copied from YouTube, cut down to the parts that matter. */
+      const badge = (kind, label) => `<yt-thumbnail-badge-view-model><badge-shape class="ytBadgeShapeHost ytBadgeShapeThumbnail${kind}">${label}</badge-shape></yt-thumbnail-badge-view-model>`;
+      const lockup = ({ href = '/watch?v=aaaaaaaaaaa', title = 'A video', channel = 'Someone', thumb = badge('Default', '12:34'), extra = '' }) => `
+        <yt-lockup-view-model><a href="${href}">${thumb}</a>
+          <h3 title="${title}"><a href="${href}">${title}</a></h3>
+          <div class="ytContentMetadataViewModelMetadataRow"><span class="ytContentMetadataViewModelMetadataText">${channel}</span></div>${extra}
+        </yt-lockup-view-model>`;
+      const item = (id, options = {}) => `<ytd-rich-item-renderer id="${id}">${options.html ?? lockup(options)}</ytd-rich-item-renderer>`;
+      const browse = (subtype, html) => `<ytd-browse page-subtype="${subtype}"><ytd-rich-grid-renderer><div id="contents">${html}</div></ytd-rich-grid-renderer></ytd-browse>`;
+      const watched = (percent) => `<div class="ytThumbnailOverlayProgressBarHostWatchedProgressBarSegment" style="width: ${percent}%"></div>`;
+      const stack = (label) => `<yt-collection-thumbnail-view-model>${badge('Default', label)}</yt-collection-thumbnail-view-model>`;
+      const short = '<ytm-shorts-lockup-view-model><a href="/shorts/bbbbbbbbbbb">Short</a></ytm-shorts-lockup-view-model>';
+      const heading = (text, body) => `<ytd-rich-section-renderer id="shelf"><h2>${text}</h2>${body}</ytd-rich-section-renderer>`;
+
+      const FEED = [
+        item('video'),
+        item('short', { html: short }),
+        item('live', { thumb: badge('Live', 'LIVE') }),
+        item('upcoming', { thumb: badge('Default', 'Próximamente') }),
+        item('members', { extra: '<badge-shape class="ytBadgeShapeCommerce">Members only</badge-shape>' }),
+        item('film', { extra: '<badge-shape class="ytBadgeShapeCommerce">Buy or rent</badge-shape>' }),
+        item('mix', { href: '/watch?v=aaaaaaaaaaa&list=RDaaaaaaaaaaa', thumb: stack('Mix') }),
+        item('music', { href: '/watch?v=aaaaaaaaaaa&list=RDaaaaaaaaaaa&start_radio=1' }),
+        item('playlist', { href: '/watch?v=aaaaaaaaaaa&list=PLaaaaaaaaaaa', thumb: stack('12 videos') }),
+        item('started', { extra: watched(30) }),
+        item('finished', { extra: watched(97) }),
+        item('post', { html: '<ytd-post-renderer>Look at this <a href="/shorts/ccccccccccc">Short</a></ytd-post-renderer>' }),
+        item('game', { html: '<ytd-mini-game-card-view-model><a href="/playables/x">Game</a></ytd-mini-game-card-view-model>' }),
+        item('word', { title: 'Big Spoiler inside' }),
+        item('channel', { channel: 'Lofi Girl' }),
+      ].join('');
+      const FEED_IDS = [...FEED.matchAll(/renderer id="(\w+)"/g)].map((match) => match[1]);
+
+      async function feedHides(settings, hidden) {
+        change({ ...YTC.defaults(), blockShorts: false, ...settings });
+        stage.innerHTML = browse('home', FEED);
+        await settle();
+        equal(FEED_IDS.filter((id) => !shown(id)).join(), hidden.join(), 'hidden cards');
+      }
+
+      for (const [settings, hidden] of [
+        [{}, []],
+        [{ blockShorts: true }, ['short']],
+        [{ hideLiveStreams: true }, ['live']],
+        [{ hideUpcoming: true }, ['upcoming']],
+        [{ hideMembersOnly: true }, ['members']],
+        [{ hideMixes: true }, ['mix']],
+        [{ hidePlaylists: true }, ['playlist']],
+        [{ hideStartedVideos: true }, ['started', 'finished']],
+        [{ hideStartedVideos: true, startedThreshold: '90' }, ['finished']],
+        [{ hidePosts: true }, ['post']],
+        [{ hidePlayables: true }, ['game']],
+        [{ blockedWords: ['spoiler'] }, ['word']],
+        [{ blockedChannels: ['@LofiGirl'] }, ['channel']],
+      ]) check(`feed with ${JSON.stringify(settings)}`, () => feedHides(settings, hidden));
+
+      check('library and channel pages keep playlists, watched and live videos', async () => {
+        change({ ...YTC.defaults(), hidePlaylists: true, hideStartedVideos: true, hideLiveStreams: true, hideMixes: true, blockedWords: ['spoiler'] });
+        for (const page of ['history', 'playlists', 'playlist', 'channels']) {
+          stage.innerHTML = browse(page, FEED);
+          await settle();
+          equal(FEED_IDS.filter((id) => !shown(id)).join(), 'short', page);
+        }
+      });
+
+      check('switching a filter off brings cards back without a reload', async () => {
+        await feedHides({ blockShorts: true, hideLiveStreams: true }, ['short', 'live']);
+        change({ hideLiveStreams: false });
+        await settle();
+        equal(shown('live'), true, 'live');
+        equal(shown('short'), false, 'short');
+        change({ blockShorts: false });
+        equal(document.querySelectorAll('[data-ytc-hidden]').length, 0, 'marks left');
+      });
+
+      check('pausing removes every trace, resuming puts it back', async () => {
+        await feedHides({ blockShorts: true, showNavbarSettings: true }, ['short']);
+        equal(Boolean(document.getElementById('ytc-navbar-settings')), true, 'gear');
+        change({ enabled: false });
+        equal(shown('short'), true, 'short');
+        equal(document.documentElement.hasAttribute('data-ytc'), false, 'switches');
+        equal(document.getElementById('ytc-navbar-settings'), null, 'gear');
+        change({ enabled: true });
+        await settle();
+        equal(shown('short'), false, 'short again');
+      });
+
+      check('a comment linking to a Short leaves the comments alone', async () => {
+        change({ ...YTC.defaults() });
+        stage.innerHTML = '<ytd-watch-flexy><ytd-comments id="comments"><ytd-item-section-renderer><ytd-comment-thread-renderer id="comment">Hi</ytd-comment-thread-renderer></ytd-item-section-renderer></ytd-comments></ytd-watch-flexy>';
+        document.getElementById('comment').insertAdjacentHTML('beforeend', '<a id="link" href="/shorts/bbbbbbbbbbb">this</a>');
+        await settle();
+        equal(shown('comment'), true, 'comment');
+        equal(shown('link'), true, 'link');
+      });
+
+      check('a card YouTube reuses for another video is judged again', async () => {
+        await feedHides({ blockShorts: true, hideLiveStreams: true }, ['short', 'live']);
+        document.querySelector('#live yt-thumbnail-badge-view-model').outerHTML = badge('Default', '3:21');
+        for (const link of document.querySelectorAll('#video a')) link.setAttribute('href', '/shorts/ddddddddddd');
+        await settle();
+        equal(shown('live'), true, 'no longer live');
+        equal(shown('video'), false, 'now a Short');
+      });
+
+      check('a shelf closes only when everything in it is hidden', async () => {
+        change({ ...YTC.defaults() });
+        stage.innerHTML = browse('home', heading('Shorts', item('one', { html: short }) + item('two', { html: short })));
+        await settle();
+        equal(shown('shelf'), false, 'all hidden');
+        document.getElementById('two').outerHTML = item('two');
+        await settle();
+        equal(shown('shelf'), true, 'one left');
+      });
+
+      check('sections are found even when their heading arrives late', async () => {
+        change({ ...YTC.defaults(), hideExploreTopics: true, hideMemberships: true });
+        stage.innerHTML = browse('home', heading('', item('one')));
+        await settle();
+        equal(shown('shelf'), true, 'before');
+        document.querySelector('#shelf h2').textContent = 'Explore more topics';
+        await settle();
+        equal(shown('shelf'), false, 'after');
+      });
+
+      check('the grid follows the visible page and the window', async () => {
+        change({ ...YTC.defaults(), columns: 10 });
+        stage.innerHTML = `<div style="display:none">${browse('home', '')}</div><div style="width:620px">${browse('home', '')}</div>`;
+        document.dispatchEvent(new Event('yt-navigate-finish'));
+        await settle();
+        equal(document.documentElement.style.getPropertyValue('--ytc-columns'), '4', 'columns');
+        let status;
+        ask('ytc-status', null, (reply) => { status = reply; });
+        equal(JSON.stringify(status.columns), '{"wanted":10,"effective":4}', 'status');
+      });
+
+      check('the column beside the player closes unless something the viewer opened is in it', async () => {
+        const panel = (id) => `<ytd-engagement-panel-section-list-renderer target-id="${id}" visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED">Panel</ytd-engagement-panel-section-list-renderer>`;
+        const chat = '<div id="chat-container"><ytd-live-chat-frame id="chat">Chat</ytd-live-chat-frame></div>';
+        const open = (inside, settings = {}) => {
+          change({ ...YTC.defaults(), hideRecommendations: true, ...settings });
+          stage.innerHTML = `<ytd-watch-flexy><div id="secondary">${inside}<div id="related">More</div></div></ytd-watch-flexy>`;
+          equal(shown('related'), false, 'suggestions');
+          return shown('secondary');
+        };
+        equal(open(''), false, 'nothing');
+        equal(open(panel('engagement-panel-ads')), false, 'ad');
+        equal(open(panel('PAmodern_transcript_view')), true, 'transcript');
+        equal(open('<ytd-playlist-panel-renderer>List</ytd-playlist-panel-renderer>'), true, 'playlist');
+        equal(open(chat), true, 'live chat');
+        equal(open(chat, { hideLiveChat: true }), false, 'live chat hidden too');
+      });
+
+      check('hiding hover previews leaves nothing over the thumbnail', async () => {
+        const layer = '<ytd-app><div id="video-preview" style="position:fixed;inset:0;z-index:9"><ytd-video-preview></ytd-video-preview></div></ytd-app>';
+        change({ ...YTC.defaults() });
+        stage.innerHTML = layer;
+        equal(document.elementFromPoint(50, 50).id, 'video-preview', 'normally on top');
+        change({ hideHoverPreviews: true });
+        equal(document.elementFromPoint(50, 50).id === 'video-preview', false, 'still on top');
+      });
+
+      check('hiding Create keeps the profile picture and Sign in', async () => {
+        const bar = document.querySelector('#buttons');
+        const signedOut = '<ytd-button-renderer id="sign-in">Sign in</ytd-button-renderer>';
+        const signedIn = '<ytd-button-renderer id="create">Create</ytd-button-renderer><ytd-topbar-menu-button-renderer id="profile"><button id="avatar-btn">Me</button></ytd-topbar-menu-button-renderer>';
+        change({ ...YTC.defaults(), hideCreateButton: true });
+        bar.innerHTML = signedOut;
+        equal(shown('sign-in'), true, 'sign in');
+        bar.innerHTML = signedIn;
+        equal(shown('create'), false, 'create');
+        equal(shown('profile'), true, 'profile');
+      });
+
+      check('the gear returns after YouTube redraws its bar', async () => {
+        change({ ...YTC.defaults(), showNavbarSettings: true });
+        const buttons = document.querySelector('#buttons');
+        buttons.innerHTML = '<button id="avatar-btn"></button>';
+        await settle();
+        equal(buttons.lastElementChild.id, 'ytc-navbar-settings', 'last button');
+        equal(buttons.childElementCount, 2, 'buttons');
+      });
+
+      (async () => {
+        await settle();
+        for (const { name, run } of cases) {
+          try {
+            await run();
+            results.push({ name, error: null });
+          } catch (error) {
+            results.push({ name, error: error.message });
+          }
+        }
+        const report = document.createElement('script');
+        report.type = 'application/json';
+        report.id = 'report';
+        report.textContent = JSON.stringify(results);
+        document.body.append(report);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,144 @@
+/*
+ * Loaded before YouTube paints. Each rule is switched on by a word in <html data-ytc="...">,
+ * which main.js writes from the user's settings.
+ */
+
+[data-ytc-hidden] { display: none !important; }
+
+/* Grid */
+
+html[data-ytc~="gridColumnsEnabled"] ytd-rich-grid-renderer {
+  --ytd-rich-grid-items-per-row: var(--ytc-columns, 4) !important;
+  --ytd-rich-grid-posts-per-row: var(--ytc-columns, 4) !important;
+}
+
+/* YouTube drops a margin on whatever it thinks is the first column, which staggers rows of a different length. */
+html[data-ytc~="gridColumnsEnabled"] ytd-rich-grid-renderer > #contents > ytd-rich-item-renderer:not([is-shorts-grid], [is-compact-grid], .ytdRichItemRendererIsShortsGrid, .ytdRichItemRendererIsCompactGrid) {
+  margin-left: calc(var(--ytd-rich-grid-item-margin, 16px) / 2) !important;
+  margin-right: calc(var(--ytd-rich-grid-item-margin, 16px) / 2) !important;
+}
+
+/* Feed */
+
+html[data-ytc~="blockShorts"] :is(
+  ytd-reel-shelf-renderer,
+  ytd-rich-shelf-renderer[is-shorts],
+  ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+  ytd-reel-item-renderer,
+  ytd-rich-item-renderer[is-shorts-grid],
+  ytm-shorts-lockup-view-model,
+  ytm-shorts-lockup-view-model-v2,
+  ytd-guide-entry-renderer:has(a[title="Shorts"]),
+  ytd-mini-guide-entry-renderer:has(a[title="Shorts"]),
+  yt-tab-shape[tab-title="Shorts"]
+) { display: none !important; }
+
+html[data-ytc~="hideHomeFeed"] ytd-browse[page-subtype="home"] ytd-rich-grid-renderer { display: none !important; }
+
+html[data-ytc~="hidePlayables"] :is(
+  ytd-guide-entry-renderer:has(a[href^="/playables"]),
+  yt-tab-shape[tab-title="Playables"]
+) { display: none !important; }
+
+/* The whole layer goes, because what is left of it would sit over the thumbnail and swallow clicks. */
+html[data-ytc~="hideHoverPreviews"] :is(
+  ytd-app > #video-preview,
+  ytd-video-preview,
+  ytd-thumbnail-overlay-loading-preview-renderer
+) { display: none !important; }
+
+html[data-ytc~="hideFilterChips"] :is(
+  ytd-feed-filter-chip-bar-renderer,
+  ytd-search-filter-chip-bar-renderer,
+  yt-chip-cloud-renderer,
+  yt-chip-bar-view-model,
+  ytd-search #chip-bar
+) { display: none !important; }
+
+html[data-ytc~="hideFilterChips"] ytd-rich-grid-renderer #header:has(ytd-feed-filter-chip-bar-renderer, yt-chip-cloud-renderer) {
+  display: none !important;
+}
+
+html[data-ytc~="hideFilterChips"] #frosted-glass:is(.with-chipbar, .loading-with-chipbar) {
+  height: var(--ytd-toolbar-height, 56px) !important;
+}
+
+/* Watch */
+
+html[data-ytc~="hideComments"] ytd-watch-flexy #comments { display: none !important; }
+
+html[data-ytc~="hideRecommendations"] ytd-watch-flexy #related { display: none !important; }
+
+html[data-ytc~="hideLiveChat"] ytd-watch-flexy :is(#chat-container, #chat) { display: none !important; }
+
+/* The column beside the player closes once it has nothing left to show. A playlist, transcript or live chat keeps it open. An ad does not. */
+html[data-ytc~="hideRecommendations"] ytd-watch-flexy:not(:has(
+  #secondary ytd-playlist-panel-renderer:not([hidden]),
+  #secondary ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]:not([target-id="engagement-panel-ads"]),
+  #secondary #chat-container ytd-live-chat-frame
+)) #secondary,
+html[data-ytc~="hideRecommendations"][data-ytc~="hideLiveChat"] ytd-watch-flexy:not(:has(
+  #secondary ytd-playlist-panel-renderer:not([hidden]),
+  #secondary ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]:not([target-id="engagement-panel-ads"])
+)) #secondary { display: none !important; }
+
+html[data-ytc~="hideEndScreen"] :is(
+  .ytp-ce-element,
+  .ytp-endscreen-content,
+  .ytp-fullscreen-grid
+) { display: none !important; }
+
+html[data-ytc~="hideAmbientMode"] ytd-watch-flexy #cinematics { display: none !important; }
+
+html[data-ytc~="hideInfoCards"] :is(
+  .ytp-cards-button,
+  .ytp-cards-teaser,
+  .ytp-paid-content-overlay,
+  .ytp-suggested-action,
+  .iv-branding
+) { display: none !important; }
+
+/* Navbar */
+
+html[data-ytc~="hideVoiceSearch"] ytd-masthead #voice-search-button { display: none !important; }
+
+/* Signed in, Create is the only plain button in this row. Signed out, the plain button is Sign in, which stays. */
+html[data-ytc~="hideCreateButton"] ytd-masthead #buttons:has(#avatar-btn) > :is(
+  ytd-button-renderer,
+  yt-button-view-model,
+  yt-button-shape,
+  ytd-topbar-menu-button-renderer:not(:has(#avatar-btn))
+) { display: none !important; }
+
+html[data-ytc~="hideNotifications"] ytd-masthead ytd-notification-topbar-button-renderer { display: none !important; }
+
+html[data-ytc~="hideCountryCode"] ytd-masthead #country-code { display: none !important; }
+
+#ytc-navbar-settings {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 4px;
+  border-radius: 50%;
+  color: var(--yt-spec-text-primary, #0f0f0f);
+}
+
+html[dark] #ytc-navbar-settings { color: var(--yt-spec-text-primary, #f1f1f1); }
+#ytc-navbar-settings:hover { background-color: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, 0.2)); }
+#ytc-navbar-settings:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+#ytc-navbar-settings svg { width: 24px; height: 24px; fill: currentColor; pointer-events: none; }
+
+/* Layout */
+
+html[data-ytc~="hideSidebar"],
+html[data-ytc~="hideSidebar"] ytd-app { --ytd-mini-guide-width: 0px !important; }
+
+html[data-ytc~="hideSidebar"] ytd-mini-guide-renderer { display: none !important; }
+
+html[data-ytc~="hideSidebar"] ytd-app[mini-guide-visible] :is(
+  ytd-page-manager.ytd-app,
+  ytd-two-column-browse-results-renderer.ytd-browse
+) { margin-left: 0 !important; }

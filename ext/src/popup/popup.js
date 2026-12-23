@@ -1,218 +1,276 @@
-/** Popup: reads/writes preferences to chrome.storage.sync. Changes apply instantly to open tabs. */
+/** Popup and options page. Every control with data-setting is bound to the setting of that name. */
+(function () {
+  const { YTC } = globalThis;
+  const $ = (id) => document.getElementById(id);
 
-const YTC = globalThis.YTC;
+  const controls = new Map([...document.querySelectorAll('[data-setting]')].map((control) => [control.dataset.setting, control]));
+  const tabs = [...document.querySelectorAll('.tab')];
+  const slider = $('slider');
+  const VERSION = chrome.runtime.getManifest().version;
 
-const STORAGE_KEY = 'columns';
-const HINT_KEY = 'gridHint';
-const VIDEO_QUALITY_KEY = 'videoQuality';
-const PLAYBACK_SPEED_KEY = 'playbackSpeed';
+  let settings = YTC.defaults();
 
-const TOGGLE_OPTIONS = [
-  { key: 'blockShorts', id: 'blockShorts', initial: YTC.DEFAULT_BLOCK_SHORTS, sanitize: YTC.sanitizeBlockShorts },
-  { key: 'hideExploreTopics', id: 'hideExploreTopics', initial: YTC.DEFAULT_HIDE_EXPLORE_TOPICS, sanitize: YTC.sanitizeHideExploreTopics },
-  { key: 'hideMemberships', id: 'hideMemberships', initial: YTC.DEFAULT_HIDE_MEMBERSHIPS, sanitize: YTC.sanitizeHideMemberships },
-  { key: 'hideMixes', id: 'hideMixes', initial: YTC.DEFAULT_HIDE_MIXES, sanitize: YTC.sanitizeHideMixes },
-  { key: 'hideFilterChips', id: 'hideFilterChips', initial: YTC.DEFAULT_HIDE_FILTER_CHIPS, sanitize: YTC.sanitizeHideFilterChips },
-  { key: 'hideLiveStreams', id: 'hideLiveStreams', initial: YTC.DEFAULT_HIDE_LIVE_STREAMS, sanitize: YTC.sanitizeHideLiveStreams },
-  { key: 'hideStartedVideos', id: 'hideStartedVideos', initial: YTC.DEFAULT_HIDE_STARTED_VIDEOS, sanitize: YTC.sanitizeHideStartedVideos },
-  { key: 'hidePlaylists', id: 'hidePlaylists', initial: YTC.DEFAULT_HIDE_PLAYLISTS, sanitize: YTC.sanitizeHidePlaylists },
-  { key: 'hideComments', id: 'hideComments', initial: YTC.DEFAULT_HIDE_COMMENTS, sanitize: YTC.sanitizeHideComments },
-  { key: 'hideRecommendations', id: 'hideRecommendations', initial: YTC.DEFAULT_HIDE_RECOMMENDATIONS, sanitize: YTC.sanitizeHideRecommendations },
-  { key: 'hideEndScreen', id: 'hideEndScreen', initial: YTC.DEFAULT_HIDE_END_SCREEN, sanitize: YTC.sanitizeHideEndScreen },
-  { key: 'hideSidebar', id: 'hideSidebar', initial: YTC.DEFAULT_HIDE_SIDEBAR, sanitize: YTC.sanitizeHideSidebar },
-  { key: 'showNavbarSettings', id: 'showNavbarSettings', initial: YTC.DEFAULT_SHOW_NAVBAR_SETTINGS, sanitize: YTC.sanitizeShowNavbarSettings },
-  { key: 'hideCreateButton', id: 'hideCreateButton', initial: YTC.DEFAULT_HIDE_CREATE_BUTTON, sanitize: YTC.sanitizeHideCreateButton },
-  { key: 'hideVoiceSearch', id: 'hideVoiceSearch', initial: YTC.DEFAULT_HIDE_VOICE_SEARCH, sanitize: YTC.sanitizeHideVoiceSearch },
-  { key: 'hideNotifications', id: 'hideNotifications', initial: YTC.DEFAULT_HIDE_NOTIFICATIONS, sanitize: YTC.sanitizeHideNotifications },
-  { key: 'hideCountryCode', id: 'hideCountryCode', initial: YTC.DEFAULT_HIDE_COUNTRY_CODE, sanitize: YTC.sanitizeHideCountryCode },
-  { key: 'hideHoverPreviews', id: 'hideHoverPreviews', initial: YTC.DEFAULT_HIDE_HOVER_PREVIEWS, sanitize: YTC.sanitizeHideHoverPreviews },
-  { key: 'hideAmbientMode', id: 'hideAmbientMode', initial: YTC.DEFAULT_HIDE_AMBIENT_MODE, sanitize: YTC.sanitizeHideAmbientMode },
-  { key: 'hideInfoCards', id: 'hideInfoCards', initial: YTC.DEFAULT_HIDE_INFO_CARDS, sanitize: YTC.sanitizeHideInfoCards },
-  { key: 'gridColumnsEnabled', id: 'gridColumnsEnabled', initial: YTC.DEFAULT_GRID_COLUMNS_ENABLED, sanitize: YTC.sanitizeGridColumnsEnabled },
-];
+  /* ---------------------------------------------------------------- status */
 
-const countInput = document.getElementById('count');
-const slider = document.getElementById('slider');
-const decrement = document.getElementById('decrement');
-const increment = document.getElementById('increment');
-const reset = document.getElementById('reset');
-const note = document.getElementById('note');
-const gridBody = document.getElementById('gridBody');
-const toggleInputs = new Map(TOGGLE_OPTIONS.map(({ key, id }) => [key, document.getElementById(id)]));
-const shortsNote = document.getElementById('shortsNote');
-const speedSelect = document.getElementById('playbackSpeed');
-const qualitySelect = document.getElementById('videoQuality');
-const statusEl = document.getElementById('status');
-const tabs = [...document.querySelectorAll('.tab')];
+  let statusTimer = 0;
 
-/* Tabs */
-function selectTab(tab, focus) {
-  for (const t of tabs) {
-    const on = t === tab;
-    t.setAttribute('aria-selected', String(on));
-    t.tabIndex = on ? 0 : -1;
-    document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
-  }
-  if (focus) tab.focus();
-}
-tabs.forEach((tab, i) => {
-  tab.addEventListener('click', () => selectTab(tab));
-  tab.addEventListener('keydown', (e) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-    if (step) { e.preventDefault(); selectTab(tabs[(i + step + tabs.length) % tabs.length], true); }
-    if (e.key === 'Home') { e.preventDefault(); selectTab(tabs[0], true); }
-    if (e.key === 'End') { e.preventDefault(); selectTab(tabs[tabs.length - 1], true); }
-  });
-});
-
-let statusTimer = 0;
-function setStatus(state, text) {
-  statusEl.textContent = text;
-  statusEl.dataset.state = state;
-  clearTimeout(statusTimer);
-  if (state === 'saved') statusTimer = setTimeout(() => { statusEl.dataset.state = 'idle'; }, 1400);
-}
-
-const SHORTS_ON_HINT = 'Removes Shorts from feeds; Shorts links go home.';
-const SHORTS_OFF_HINT = 'Shorts are left alone — reload a YouTube tab to see them again.';
-
-const WRITE_DELAY = 120;
-let writeTimer = 0;
-let writeItems = {};
-
-function queueWrite(items) {
-  writeItems = { ...writeItems, ...items };
-  clearTimeout(writeTimer);
-  writeTimer = setTimeout(() => {
-    const pending = writeItems;
-    writeItems = {};
-    chrome.storage.sync.set(pending).then(() => setStatus('saved', 'Saved')).catch(() => setStatus('error', 'Not saved'));
-  }, WRITE_DELAY);
-}
-
-/* -------------------------------------------------------------------------- */
-
-function renderNote(hint) {
-  const match = /^(\d+):(\d+)$/.exec(hint || '');
-  const clamped = match && Number(match[2]) < Number(match[1]);
-
-  note.hidden = !clamped;
-  note.textContent = clamped
-    ? `Your open YouTube tabs are too narrow for ${match[1]} columns, so they show ${match[2]}. Widen the window or pick fewer.`
-    : '';
-}
-
-function defaultsForToggles() {
-  return Object.fromEntries(TOGGLE_OPTIONS.map(({ key, initial }) => [key, initial]));
-}
-
-function currentToggleValues() {
-  return Object.fromEntries(TOGGLE_OPTIONS.map(({ key, sanitize }) => [key, sanitize(toggleInputs.get(key).checked)]));
-}
-
-function render(value, hint, toggles) {
-  const columns = YTC.sanitizeColumns(value);
-  const isDefault = columns === YTC.DEFAULT_COLUMNS;
-  const isGridEnabled = YTC.sanitizeGridColumnsEnabled(toggles.gridColumnsEnabled);
-
-  countInput.value = String(columns);
-  slider.value = String(columns);
-  countInput.disabled = !isGridEnabled;
-  slider.disabled = !isGridEnabled;
-  decrement.disabled = !isGridEnabled || columns <= YTC.MIN_COLUMNS;
-  increment.disabled = !isGridEnabled || columns >= YTC.MAX_COLUMNS;
-  reset.hidden = !isGridEnabled || isDefault;
-  gridBody.classList.toggle('disabled', !isGridEnabled);
-
-  for (const { key, sanitize } of TOGGLE_OPTIONS) {
-    toggleInputs.get(key).checked = sanitize(toggles[key]);
-  }
-  shortsNote.textContent = toggleInputs.get('blockShorts').checked ? SHORTS_ON_HINT : SHORTS_OFF_HINT;
-
-  if (isGridEnabled) {
-    renderNote(hint);
-  } else {
-    note.hidden = true;
-  }
-}
-
-/* -------------------------------------------------------------------------- */
-
-const write = (items) => queueWrite(items);
-
-async function init() {
-  let columns = YTC.DEFAULT_COLUMNS;
-  let toggles = defaultsForToggles();
-  let hint = '';
-
-  try {
-    const stored = await chrome.storage.sync.get({
-      [STORAGE_KEY]: YTC.DEFAULT_COLUMNS,
-      [VIDEO_QUALITY_KEY]: YTC.DEFAULT_VIDEO_QUALITY,
-      [PLAYBACK_SPEED_KEY]: YTC.DEFAULT_PLAYBACK_SPEED,
-      ...defaultsForToggles(),
-    });
-    qualitySelect.value = YTC.sanitizeVideoQuality(stored[VIDEO_QUALITY_KEY]);
-    speedSelect.value = YTC.sanitizePlaybackSpeed(stored[PLAYBACK_SPEED_KEY]);
-    columns = YTC.sanitizeColumns(stored[STORAGE_KEY]);
-    toggles = Object.fromEntries(TOGGLE_OPTIONS.map(({ key, sanitize }) => [key, sanitize(stored[key])]));
-  } catch {
-    columns = YTC.DEFAULT_COLUMNS;
-    toggles = defaultsForToggles();
+  function setStatus(message, isError = false) {
+    const status = $('status');
+    status.textContent = message;
+    status.dataset.state = isError ? 'error' : 'saved';
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => { status.dataset.state = 'idle'; }, isError ? 5000 : 1400);
   }
 
-  try {
-    const local = await chrome.storage.local.get({ [HINT_KEY]: '' });
-    hint = local[HINT_KEY];
-  } catch {
-    hint = '';
-  }
+  /* --------------------------------------------------------------- storage */
 
-  render(columns, hint, toggles);
-}
+  const TYPING_DELAY = 300;
+  let pending = {};
+  let writeTimer = 0;
 
-/* -------------------------------------------------------------------------- */
-
-function commit(raw) {
-  const columns = YTC.sanitizeColumns(raw);
-  render(columns, '', currentToggleValues());
-  write({ [STORAGE_KEY]: columns });
-}
-
-countInput.addEventListener('input', () => {
-  const value = countInput.valueAsNumber;
-  if (Number.isNaN(value)) return;
-  commit(value);
-});
-
-countInput.addEventListener('blur', () => {
-  commit(countInput.valueAsNumber);
-});
-
-slider.addEventListener('input', () => commit(slider.valueAsNumber));
-
-decrement.addEventListener('click', () => commit(countInput.valueAsNumber - 1));
-increment.addEventListener('click', () => commit(countInput.valueAsNumber + 1));
-
-reset.addEventListener('click', () => commit(YTC.DEFAULT_COLUMNS));
-
-for (const { key } of TOGGLE_OPTIONS) {
-  toggleInputs.get(key).addEventListener('change', () => {
-    const value = toggleInputs.get(key).checked;
-    if (key === 'blockShorts') shortsNote.textContent = value ? SHORTS_ON_HINT : SHORTS_OFF_HINT;
-    if (key === 'gridColumnsEnabled') {
-      render(countInput.valueAsNumber, note.textContent ? '' : '', currentToggleValues());
+  async function flush() {
+    clearTimeout(writeTimer);
+    const items = pending;
+    pending = {};
+    if (!Object.keys(items).length) return;
+    try {
+      await chrome.storage.sync.set(items);
+      setStatus('Saved');
+      setTimeout(refreshPage, 200);
+    } catch (error) {
+      setStatus(/quota_?bytes/i.test(error?.message) ? 'List too long to save' : 'Not saved', true);
+      // A list that is too long stays on screen, so nothing typed is lost.
+      if (!Object.values(items).some(Array.isArray)) load();
     }
-    write({ [key]: value });
+  }
+
+  /** Switches save at once. Typing and dragging wait for a pause, but never past the popup closing. */
+  function save(key, value, delay = 0) {
+    settings = { ...settings, [key]: YTC.sanitize(key, value) };
+    pending[key] = settings[key];
+    clearTimeout(writeTimer);
+    if (delay) writeTimer = setTimeout(flush, delay);
+    else flush();
+    render(key);
+  }
+
+  addEventListener('pagehide', flush);
+
+  /* ---------------------------------------------------------------- render */
+
+  /** `editing` is the setting being typed in, whose text is left alone until the user moves on. */
+  function render(editing) {
+    for (const [key, control] of controls) {
+      const value = settings[key];
+      if (control.type === 'checkbox') control.checked = value;
+      else if (key === editing && control === document.activeElement && control.localName !== 'select') continue;
+      else control.value = Array.isArray(value) ? value.join('\n') : String(value);
+    }
+
+    slider.value = String(settings.columns);
+    $('decrement').disabled = settings.columns <= YTC.SETTINGS.columns.min;
+    $('increment').disabled = settings.columns >= YTC.SETTINGS.columns.max;
+    $('resetColumns').hidden = settings.columns === YTC.SETTINGS.columns.initial;
+
+    for (const group of document.querySelectorAll('[data-needs]')) group.inert = !settings[group.dataset.needs];
+    $('panels').inert = !settings.enabled;
+    renderBanner();
+  }
+
+  /* ---------------------------------------------------------- current page */
+
+  /** What the content script reports for the tab behind the popup. */
+  let page = { tabId: null, stale: false, columns: null, hidden: 0 };
+
+  async function refreshPage() {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!tab?.url || !/^https?:\/\/www\.youtube\.com\//.test(tab.url)) {
+      page = { tabId: null, stale: false, columns: null, hidden: 0 };
+    } else {
+      try {
+        const report = await chrome.tabs.sendMessage(tab.id, 'ytc-status');
+        page = { tabId: tab.id, stale: false, ...report };
+      } catch {
+        page = { tabId: tab.id, stale: tab.status === 'complete', columns: null, hidden: 0 };
+      }
+    }
+    renderPage();
+  }
+
+  function renderPage() {
+    const { columns } = page;
+    const note = $('columnsNote');
+    const clamped = columns && columns.effective < columns.wanted;
+    note.hidden = !clamped;
+    note.textContent = clamped
+      ? `This window only has room for ${columns.effective} of your ${columns.wanted} columns.`
+      : '';
+    $('pageInfo').textContent = page.hidden
+      ? `${page.hidden} hidden on this page`
+      : `Version ${VERSION}`;
+    renderBanner();
+  }
+
+  let notice = '';
+
+  function renderBanner() {
+    const message = notice
+      || (!settings.enabled && 'Paused. YouTube looks the way it normally does.')
+      || (page.stale && 'This tab was open before YouTube Refined was installed or updated.')
+      || '';
+    $('banner').hidden = !message;
+    $('bannerText').textContent = message;
+    $('bannerAction').hidden = Boolean(notice) || !settings.enabled || !page.stale;
+  }
+
+  $('bannerAction').addEventListener('click', async () => {
+    await chrome.tabs.reload(page.tabId);
+    close();
   });
-}
 
-qualitySelect.addEventListener('change', () => {
-  write({ [VIDEO_QUALITY_KEY]: YTC.sanitizeVideoQuality(qualitySelect.value) });
-});
+  /* -------------------------------------------------------------- controls */
 
-speedSelect.addEventListener('change', () => {
-  write({ [PLAYBACK_SPEED_KEY]: YTC.sanitizePlaybackSpeed(speedSelect.value) });
-});
+  for (const [key, control] of controls) {
+    if (control.type === 'checkbox') {
+      control.addEventListener('change', () => save(key, control.checked));
+    } else if (control.localName === 'select') {
+      control.addEventListener('change', () => save(key, control.value));
+    } else {
+      control.addEventListener('input', () => {
+        // An emptied number box means the user is about to type a new number.
+        if (control.type !== 'number' || control.value !== '') save(key, control.value, TYPING_DELAY);
+      });
+      control.addEventListener('blur', () => {
+        flush();
+        render();
+      });
+    }
+  }
 
-init();
+  slider.addEventListener('input', () => save('columns', slider.value, TYPING_DELAY));
+  $('decrement').addEventListener('click', () => save('columns', settings.columns - 1, TYPING_DELAY));
+  $('increment').addEventListener('click', () => save('columns', settings.columns + 1, TYPING_DELAY));
+  $('resetColumns').addEventListener('click', () => save('columns', YTC.SETTINGS.columns.initial));
+
+  /* ------------------------------------------------------------------ tabs */
+
+  function selectTab(tab, focus) {
+    for (const other of tabs) {
+      const selected = other === tab;
+      other.setAttribute('aria-selected', String(selected));
+      other.tabIndex = selected ? 0 : -1;
+      $(other.getAttribute('aria-controls')).hidden = !selected;
+    }
+    $('panels').scrollTop = 0;
+    if (focus) tab.focus();
+  }
+
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => selectTab(tab));
+    tab.addEventListener('keydown', (event) => {
+      const target = {
+        ArrowRight: (index + 1) % tabs.length,
+        ArrowLeft: (index - 1 + tabs.length) % tabs.length,
+        Home: 0,
+        End: tabs.length - 1,
+      }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      selectTab(tabs[target], true);
+    });
+  });
+
+  /* ------------------------------------------------ export, import, reset */
+
+  async function replaceAll(values, message) {
+    clearTimeout(writeTimer);
+    pending = {};
+    try {
+      await chrome.storage.sync.set(YTC.sanitizeAll(values));
+      setStatus(message);
+    } catch {
+      setStatus('Not saved', true);
+    }
+    await load();
+    setTimeout(refreshPage, 200);
+  }
+
+  $('export').addEventListener('click', async () => {
+    await flush();
+    const file = new Blob([`${JSON.stringify({ app: 'youtube-refined', version: VERSION, settings }, null, 2)}\n`], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(file);
+    link.download = 'youtube-refined-settings.json';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  });
+
+  $('import').addEventListener('click', async () => {
+    // Choosing a file can close a popup before the file is read, so importing happens in a tab.
+    if (await chrome.tabs.getCurrent()) $('importFile').click();
+    else chrome.tabs.create({ url: `${chrome.runtime.getURL('src/popup/popup.html')}#import` });
+  });
+
+  $('importFile').addEventListener('change', async ({ target }) => {
+    const [file] = target.files;
+    target.value = '';
+    if (!file) return;
+    try {
+      const backup = JSON.parse(await file.text());
+      if (backup?.app !== 'youtube-refined' || !backup.settings || typeof backup.settings !== 'object') throw new Error('not a backup');
+      notice = '';
+      await replaceAll(backup.settings, 'Imported');
+    } catch {
+      setStatus('Not a settings file', true);
+    }
+  });
+
+  let resetTimer = 0;
+
+  $('reset').addEventListener('click', async ({ currentTarget: button }) => {
+    clearTimeout(resetTimer);
+    const confirmed = button.dataset.armed === 'true';
+    button.dataset.armed = String(!confirmed);
+    button.textContent = confirmed ? 'Reset' : 'Reset everything?';
+    if (confirmed) {
+      await replaceAll(YTC.defaults(), 'Reset');
+      return;
+    }
+    resetTimer = setTimeout(() => {
+      button.dataset.armed = 'false';
+      button.textContent = 'Reset';
+    }, 4000);
+  });
+
+  /* ----------------------------------------------------------------- start */
+
+  async function load() {
+    try {
+      settings = YTC.sanitizeAll(await chrome.storage.sync.get(null));
+    } catch {
+      setStatus('Could not load settings', true);
+    }
+    render();
+  }
+
+  // The keyboard shortcut, another window or another computer can change settings while this is open.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'sync') return;
+    for (const [key, { newValue }] of Object.entries(changes)) {
+      if (key in YTC.SETTINGS && !(key in pending)) settings = { ...settings, [key]: YTC.sanitize(key, newValue) };
+    }
+    render(document.activeElement?.dataset.setting);
+  });
+
+  chrome.tabs.getCurrent().then((tab) => {
+    if (!tab) return;
+    document.documentElement.classList.add('in-tab');
+    if (location.hash === '#import') {
+      notice = 'Click Import below and choose the settings file you exported.';
+      renderBanner();
+      $('import').focus();
+    }
+  });
+
+  load().then(refreshPage);
+})();

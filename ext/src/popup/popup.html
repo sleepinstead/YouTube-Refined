@@ -4,67 +4,114 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>YouTube Refined</title>
+    <link rel="icon" href="../../icons/icon32.png" />
     <link rel="stylesheet" href="popup.css" />
   </head>
   <body>
     <main class="popup">
       <header class="head">
-        <img class="logo" src="../../public/icon.png" alt="" />
+        <img class="logo" src="../../icons/icon48.png" alt="" />
         <h1 class="name">YouTube Refined</h1>
-        <span id="status" class="status" role="status" aria-live="polite" data-state="idle"></span>
+        <span id="status" class="status" role="status" aria-live="polite"></span>
+        <span class="switch"><input id="enabled" data-setting="enabled" type="checkbox" role="switch" aria-label="YouTube Refined on" /><span class="track"></span></span>
       </header>
+
+      <div id="banner" class="banner" role="status" hidden>
+        <span id="bannerText"></span>
+        <button id="bannerAction" class="link" type="button" hidden>Reload tab</button>
+      </div>
 
       <nav class="tabs" role="tablist" aria-label="Settings sections">
         <button class="tab" role="tab" id="tab-feed" aria-controls="panel-feed" aria-selected="true" tabindex="0" type="button">Feed</button>
         <button class="tab" role="tab" id="tab-watch" aria-controls="panel-watch" aria-selected="false" tabindex="-1" type="button">Watch</button>
+        <button class="tab" role="tab" id="tab-block" aria-controls="panel-block" aria-selected="false" tabindex="-1" type="button">Block</button>
         <button class="tab" role="tab" id="tab-navbar" aria-controls="panel-navbar" aria-selected="false" tabindex="-1" type="button">Navbar</button>
         <button class="tab" role="tab" id="tab-layout" aria-controls="panel-layout" aria-selected="false" tabindex="-1" type="button">Layout</button>
       </nav>
 
-      <div class="panels">
-      <div class="panel" role="tabpanel" id="panel-feed" aria-labelledby="tab-feed">
+      <div id="panels" class="panels">
+        <div class="panel" role="tabpanel" id="panel-feed" aria-labelledby="tab-feed">
+          <h2 class="group-label">Shorts</h2>
           <label class="row" for="blockShorts">
-            <span class="row-text"><span class="row-title">Block Shorts</span><span class="row-desc" id="shortsNote">Removes Shorts from feeds; Shorts links go home.</span></span>
-            <span class="switch"><input id="blockShorts" type="checkbox" role="switch" aria-describedby="shortsNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Block Shorts</span><span class="row-desc" id="blockShortsNote">Removes Shorts from every page.</span></span>
+            <span class="switch"><input id="blockShorts" data-setting="blockShorts" type="checkbox" role="switch" aria-describedby="blockShortsNote" /><span class="track"></span></span>
           </label>
-          <label class="row" for="hideExploreTopics">
-            <span class="row-text"><span class="row-title">Hide topic sections</span><span class="row-desc" id="topicsNote">Removes “Explore more topics” from feeds.</span></span>
-            <span class="switch"><input id="hideExploreTopics" type="checkbox" role="switch" aria-describedby="topicsNote" /><span class="track"></span></span>
-          </label>
-          <label class="row" for="hideMemberships">
-            <span class="row-text"><span class="row-title">Hide membership sections</span><span class="row-desc" id="membershipsNote">Removes “Get more from memberships” from feeds.</span></span>
-            <span class="switch"><input id="hideMemberships" type="checkbox" role="switch" aria-describedby="membershipsNote" /><span class="track"></span></span>
-          </label>
-          <label class="row" for="hideMixes">
-            <span class="row-text"><span class="row-title">Hide Mixes</span><span class="row-desc" id="mixesNote">Removes Mix playlists from feeds.</span></span>
-            <span class="switch"><input id="hideMixes" type="checkbox" role="switch" aria-describedby="mixesNote" /><span class="track"></span></span>
-          </label>
-          <label class="row" for="hideFilterChips">
-            <span class="row-text"><span class="row-title">Hide filter chips</span><span class="row-desc" id="filterChipsNote">Removes the topic filter bar (All, Gaming, Music…) from feeds.</span></span>
-            <span class="switch"><input id="hideFilterChips" type="checkbox" role="switch" aria-describedby="filterChipsNote" /><span class="track"></span></span>
-          </label>
-          <label class="row" for="hideHoverPreviews">
-            <span class="row-text"><span class="row-title">Hide hover previews</span><span class="row-desc" id="hideHoverPreviewsNote">Stops videos from auto-playing when you hover over a thumbnail.</span></span>
-            <span class="switch"><input id="hideHoverPreviews" type="checkbox" role="switch" aria-describedby="hideHoverPreviewsNote" /><span class="track"></span></span>
+          <label class="row" for="shortsLinks" data-needs="blockShorts">
+            <span class="row-text"><span class="row-title">Shorts links open</span><span class="row-desc" id="shortsLinksNote">Where a Shorts link takes you.</span></span>
+            <select id="shortsLinks" data-setting="shortsLinks" class="select" aria-describedby="shortsLinksNote">
+              <option value="home">Home page</option>
+              <option value="player">Normal player</option>
+            </select>
           </label>
           <h2 class="group-label">Filter videos</h2>
-          <label class="row" for="hideLiveStreams">
-            <span class="row-text"><span class="row-title">Hide live streams</span><span class="row-desc" id="liveStreamsNote">Removes live videos from feeds.</span></span>
-            <span class="switch"><input id="hideLiveStreams" type="checkbox" role="switch" aria-describedby="liveStreamsNote" /><span class="track"></span></span>
-          </label>
           <label class="row" for="hideStartedVideos">
-            <span class="row-text"><span class="row-title">Hide started videos</span><span class="row-desc" id="startedVideosNote">Removes videos with playback progress.</span></span>
-            <span class="switch"><input id="hideStartedVideos" type="checkbox" role="switch" aria-describedby="startedVideosNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide watched videos</span><span class="row-desc" id="hideStartedVideosNote">Removes videos you have already started.</span></span>
+            <span class="switch"><input id="hideStartedVideos" data-setting="hideStartedVideos" type="checkbox" role="switch" aria-describedby="hideStartedVideosNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="startedThreshold" data-needs="hideStartedVideos">
+            <span class="row-text"><span class="row-title">Count as watched</span><span class="row-desc" id="startedThresholdNote">How much of a video you need to have seen.</span></span>
+            <select id="startedThreshold" data-setting="startedThreshold" class="select" aria-describedby="startedThresholdNote">
+              <option value="0">Any amount</option>
+              <option value="25">Over 25%</option>
+              <option value="50">Over 50%</option>
+              <option value="90">Over 90%</option>
+            </select>
+          </label>
+          <label class="row" for="hideLiveStreams">
+            <span class="row-text"><span class="row-title">Hide live streams</span><span class="row-desc" id="hideLiveStreamsNote">Removes videos that are live now.</span></span>
+            <span class="switch"><input id="hideLiveStreams" data-setting="hideLiveStreams" type="checkbox" role="switch" aria-describedby="hideLiveStreamsNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="hideUpcoming">
+            <span class="row-text"><span class="row-title">Hide upcoming videos</span><span class="row-desc" id="hideUpcomingNote">Removes scheduled streams and premieres.</span></span>
+            <span class="switch"><input id="hideUpcoming" data-setting="hideUpcoming" type="checkbox" role="switch" aria-describedby="hideUpcomingNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="hideMembersOnly">
+            <span class="row-text"><span class="row-title">Hide members-only videos</span><span class="row-desc" id="hideMembersOnlyNote">Removes videos only paying members can watch.</span></span>
+            <span class="switch"><input id="hideMembersOnly" data-setting="hideMembersOnly" type="checkbox" role="switch" aria-describedby="hideMembersOnlyNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="hideMixes">
+            <span class="row-text"><span class="row-title">Hide Mixes</span><span class="row-desc" id="hideMixesNote">Removes playlists YouTube generates for you.</span></span>
+            <span class="switch"><input id="hideMixes" data-setting="hideMixes" type="checkbox" role="switch" aria-describedby="hideMixesNote" /><span class="track"></span></span>
           </label>
           <label class="row" for="hidePlaylists">
-            <span class="row-text"><span class="row-title">Hide playlists</span><span class="row-desc" id="playlistsNote">Removes playlist cards from feeds.</span></span>
-            <span class="switch"><input id="hidePlaylists" type="checkbox" role="switch" aria-describedby="playlistsNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide playlists</span><span class="row-desc" id="hidePlaylistsNote">Removes playlists from feeds. Your library is left alone.</span></span>
+            <span class="switch"><input id="hidePlaylists" data-setting="hidePlaylists" type="checkbox" role="switch" aria-describedby="hidePlaylistsNote" /><span class="track"></span></span>
           </label>
-      </div>
-      <div class="panel" role="tabpanel" id="panel-watch" aria-labelledby="tab-watch" hidden>
+          <h2 class="group-label">Home page</h2>
+          <label class="row" for="hideHomeFeed">
+            <span class="row-text"><span class="row-title">Hide the home feed</span><span class="row-desc" id="hideHomeFeedNote">Leaves the home page empty, with search still there.</span></span>
+            <span class="switch"><input id="hideHomeFeed" data-setting="hideHomeFeed" type="checkbox" role="switch" aria-describedby="hideHomeFeedNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="hideFilterChips">
+            <span class="row-text"><span class="row-title">Hide filter chips</span><span class="row-desc" id="hideFilterChipsNote">Removes the row of topics (All, Gaming, Music…).</span></span>
+            <span class="switch"><input id="hideFilterChips" data-setting="hideFilterChips" type="checkbox" role="switch" aria-describedby="hideFilterChipsNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="hidePosts">
+            <span class="row-text"><span class="row-title">Hide posts</span><span class="row-desc" id="hidePostsNote">Removes community posts, polls and pictures.</span></span>
+            <span class="switch"><input id="hidePosts" data-setting="hidePosts" type="checkbox" role="switch" aria-describedby="hidePostsNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="hidePlayables">
+            <span class="row-text"><span class="row-title">Hide Playables</span><span class="row-desc" id="hidePlayablesNote">Removes YouTube’s built-in games.</span></span>
+            <span class="switch"><input id="hidePlayables" data-setting="hidePlayables" type="checkbox" role="switch" aria-describedby="hidePlayablesNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="hideExploreTopics">
+            <span class="row-text"><span class="row-title">Hide topic sections</span><span class="row-desc" id="hideExploreTopicsNote">Removes “Explore more topics”.</span></span>
+            <span class="switch"><input id="hideExploreTopics" data-setting="hideExploreTopics" type="checkbox" role="switch" aria-describedby="hideExploreTopicsNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="hideMemberships">
+            <span class="row-text"><span class="row-title">Hide membership sections</span><span class="row-desc" id="hideMembershipsNote">Removes “Get more from memberships”.</span></span>
+            <span class="switch"><input id="hideMemberships" data-setting="hideMemberships" type="checkbox" role="switch" aria-describedby="hideMembershipsNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="hideHoverPreviews">
+            <span class="row-text"><span class="row-title">Hide hover previews</span><span class="row-desc" id="hideHoverPreviewsNote">Stops thumbnails playing when you point at them.</span></span>
+            <span class="switch"><input id="hideHoverPreviews" data-setting="hideHoverPreviews" type="checkbox" role="switch" aria-describedby="hideHoverPreviewsNote" /><span class="track"></span></span>
+          </label>
+        </div>
+        <div class="panel" role="tabpanel" id="panel-watch" aria-labelledby="tab-watch" hidden>
+          <h2 class="group-label">Playback</h2>
           <label class="row" for="videoQuality">
-            <span class="row-text"><span class="row-title">Default resolution</span><span class="row-desc" id="qualityNote">Applied when a video starts; falls back to the next best if unavailable.</span></span>
-            <select id="videoQuality" class="select" aria-describedby="qualityNote">
+            <span class="row-text"><span class="row-title">Default resolution</span><span class="row-desc" id="videoQualityNote">Uses the next best when a video doesn’t have it.</span></span>
+            <select id="videoQuality" data-setting="videoQuality" class="select" aria-describedby="videoQualityNote">
               <option value="auto">Auto</option>
               <option value="highres">Highest</option>
               <option value="hd2160">2160p</option>
@@ -78,8 +125,8 @@
             </select>
           </label>
           <label class="row" for="playbackSpeed">
-            <span class="row-text"><span class="row-title">Default speed</span><span class="row-desc" id="speedNote">Playback speed for new videos.</span></span>
-            <select id="playbackSpeed" class="select" aria-describedby="speedNote">
+            <span class="row-text"><span class="row-title">Default speed</span><span class="row-desc" id="playbackSpeedNote">For new videos. Live streams keep normal speed.</span></span>
+            <select id="playbackSpeed" data-setting="playbackSpeed" class="select" aria-describedby="playbackSpeedNote">
               <option value="default">Default</option>
               <option value="0.75">0.75×</option>
               <option value="1">1×</option>
@@ -89,82 +136,114 @@
               <option value="2">2×</option>
             </select>
           </label>
+          <label class="row" for="theaterMode">
+            <span class="row-text"><span class="row-title">Open in theater mode</span><span class="row-desc" id="theaterModeNote">Starts each video in the wide player.</span></span>
+            <span class="switch"><input id="theaterMode" data-setting="theaterMode" type="checkbox" role="switch" aria-describedby="theaterModeNote" /><span class="track"></span></span>
+          </label>
+          <label class="row" for="disableAutoplay">
+            <span class="row-text"><span class="row-title">Turn off autoplay</span><span class="row-desc" id="disableAutoplayNote">Stops the next video starting by itself.</span></span>
+            <span class="switch"><input id="disableAutoplay" data-setting="disableAutoplay" type="checkbox" role="switch" aria-describedby="disableAutoplayNote" /><span class="track"></span></span>
+          </label>
+          <h2 class="group-label">Around the video</h2>
           <label class="row" for="hideComments">
-            <span class="row-text"><span class="row-title">Hide comments</span><span class="row-desc" id="commentsNote">Hides the comments area on watch pages.</span></span>
-            <span class="switch"><input id="hideComments" type="checkbox" role="switch" aria-describedby="commentsNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide comments</span></span>
+            <span class="switch"><input id="hideComments" data-setting="hideComments" type="checkbox" role="switch" /><span class="track"></span></span>
           </label>
           <label class="row" for="hideRecommendations">
-            <span class="row-text"><span class="row-title">Hide watch-page sidebar</span><span class="row-desc" id="recommendationsNote">Hides recommendations or live chat beside the player.</span></span>
-            <span class="switch"><input id="hideRecommendations" type="checkbox" role="switch" aria-describedby="recommendationsNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide suggested videos</span><span class="row-desc" id="hideRecommendationsNote">Playlists and transcripts still open beside the player.</span></span>
+            <span class="switch"><input id="hideRecommendations" data-setting="hideRecommendations" type="checkbox" role="switch" aria-describedby="hideRecommendationsNote" /><span class="track"></span></span>
           </label>
+          <label class="row" for="hideLiveChat">
+            <span class="row-text"><span class="row-title">Hide live chat</span><span class="row-desc" id="hideLiveChatNote">Removes chat and chat replay from streams.</span></span>
+            <span class="switch"><input id="hideLiveChat" data-setting="hideLiveChat" type="checkbox" role="switch" aria-describedby="hideLiveChatNote" /><span class="track"></span></span>
+          </label>
+          <h2 class="group-label">On the video</h2>
           <label class="row" for="hideEndScreen">
-            <span class="row-text"><span class="row-title">Hide end-screen cards</span><span class="row-desc" id="endScreenNote">Hides video suggestions at playback end.</span></span>
-            <span class="switch"><input id="hideEndScreen" type="checkbox" role="switch" aria-describedby="endScreenNote" /><span class="track"></span></span>
-          </label>
-          <label class="row" for="hideAmbientMode">
-            <span class="row-text"><span class="row-title">Hide ambient glow</span><span class="row-desc" id="hideAmbientModeNote">Removes the coloured glow behind the player.</span></span>
-            <span class="switch"><input id="hideAmbientMode" type="checkbox" role="switch" aria-describedby="hideAmbientModeNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide end-screen cards</span><span class="row-desc" id="hideEndScreenNote">Removes the suggestions shown as a video ends.</span></span>
+            <span class="switch"><input id="hideEndScreen" data-setting="hideEndScreen" type="checkbox" role="switch" aria-describedby="hideEndScreenNote" /><span class="track"></span></span>
           </label>
           <label class="row" for="hideInfoCards">
-            <span class="row-text"><span class="row-title">Hide in-video overlays</span><span class="row-desc" id="hideInfoCardsNote">Hides info cards, paid promotion labels and channel watermarks on the player.</span></span>
-            <span class="switch"><input id="hideInfoCards" type="checkbox" role="switch" aria-describedby="hideInfoCardsNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide in-video overlays</span><span class="row-desc" id="hideInfoCardsNote">Removes info cards, paid promotion labels and watermarks.</span></span>
+            <span class="switch"><input id="hideInfoCards" data-setting="hideInfoCards" type="checkbox" role="switch" aria-describedby="hideInfoCardsNote" /><span class="track"></span></span>
           </label>
-      </div>
-      <div class="panel" role="tabpanel" id="panel-navbar" aria-labelledby="tab-navbar" hidden>
+          <label class="row" for="hideAmbientMode">
+            <span class="row-text"><span class="row-title">Hide ambient glow</span><span class="row-desc" id="hideAmbientModeNote">Removes the colored glow behind the player.</span></span>
+            <span class="switch"><input id="hideAmbientMode" data-setting="hideAmbientMode" type="checkbox" role="switch" aria-describedby="hideAmbientModeNote" /><span class="track"></span></span>
+          </label>
+        </div>
+        <div class="panel" role="tabpanel" id="panel-block" aria-labelledby="tab-block" hidden>
+          <div class="field">
+            <label class="row-title" for="blockedWords">Words in titles</label>
+            <p class="row-desc" id="blockedWordsNote">One per line. Whole words only, so “cat” won’t hide “education”.</p>
+            <textarea id="blockedWords" data-setting="blockedWords" class="textarea" rows="5" spellcheck="false" autocomplete="off" placeholder="spoiler&#10;reaction" aria-describedby="blockedWordsNote"></textarea>
+          </div>
+          <div class="field">
+            <label class="row-title" for="blockedChannels">Channels</label>
+            <p class="row-desc" id="blockedChannelsNote">One per line. The channel’s name works best. An @handle or link works too, if YouTube shows it on the video.</p>
+            <textarea id="blockedChannels" data-setting="blockedChannels" class="textarea" rows="5" spellcheck="false" autocomplete="off" placeholder="@channelhandle&#10;Channel name" aria-describedby="blockedChannelsNote"></textarea>
+          </div>
+          <p class="hint">Hides matching videos from your feeds, search results and suggestions. Channel pages and your library are left alone.</p>
+        </div>
+        <div class="panel" role="tabpanel" id="panel-navbar" aria-labelledby="tab-navbar" hidden>
           <label class="row" for="showNavbarSettings">
-            <span class="row-text"><span class="row-title">Settings button in navbar</span><span class="row-desc" id="navbarSettingsNote">Adds a gear icon to the top navbar (right of your profile) to quickly open YouTube settings.</span></span>
-            <span class="switch"><input id="showNavbarSettings" type="checkbox" role="switch" aria-describedby="navbarSettingsNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Settings button in navbar</span><span class="row-desc" id="showNavbarSettingsNote">Adds a gear that opens YouTube’s settings.</span></span>
+            <span class="switch"><input id="showNavbarSettings" data-setting="showNavbarSettings" type="checkbox" role="switch" aria-describedby="showNavbarSettingsNote" /><span class="track"></span></span>
           </label>
           <label class="row" for="hideCreateButton">
-            <span class="row-text"><span class="row-title">Hide Create button</span><span class="row-desc" id="createButtonNote">Removes the “+ Create” button from the top navbar.</span></span>
-            <span class="switch"><input id="hideCreateButton" type="checkbox" role="switch" aria-describedby="createButtonNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide Create button</span></span>
+            <span class="switch"><input id="hideCreateButton" data-setting="hideCreateButton" type="checkbox" role="switch" /><span class="track"></span></span>
           </label>
           <label class="row" for="hideVoiceSearch">
-            <span class="row-text"><span class="row-title">Hide voice search</span><span class="row-desc" id="voiceSearchNote">Removes the microphone button next to the search bar.</span></span>
-            <span class="switch"><input id="hideVoiceSearch" type="checkbox" role="switch" aria-describedby="voiceSearchNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide voice search</span><span class="row-desc" id="hideVoiceSearchNote">Removes the microphone beside the search bar.</span></span>
+            <span class="switch"><input id="hideVoiceSearch" data-setting="hideVoiceSearch" type="checkbox" role="switch" aria-describedby="hideVoiceSearchNote" /><span class="track"></span></span>
           </label>
           <label class="row" for="hideNotifications">
-            <span class="row-text"><span class="row-title">Hide notifications</span><span class="row-desc" id="notificationsNote">Removes the notification bell icon from the top navbar.</span></span>
-            <span class="switch"><input id="hideNotifications" type="checkbox" role="switch" aria-describedby="notificationsNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide notifications</span><span class="row-desc" id="hideNotificationsNote">Removes the bell.</span></span>
+            <span class="switch"><input id="hideNotifications" data-setting="hideNotifications" type="checkbox" role="switch" aria-describedby="hideNotificationsNote" /><span class="track"></span></span>
           </label>
           <label class="row" for="hideCountryCode">
-            <span class="row-text"><span class="row-title">Hide country code</span><span class="row-desc" id="countryCodeNote">Removes the country code badge next to the YouTube logo.</span></span>
-            <span class="switch"><input id="hideCountryCode" type="checkbox" role="switch" aria-describedby="countryCodeNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide country code</span><span class="row-desc" id="hideCountryCodeNote">Removes the letters beside the YouTube logo.</span></span>
+            <span class="switch"><input id="hideCountryCode" data-setting="hideCountryCode" type="checkbox" role="switch" aria-describedby="hideCountryCodeNote" /><span class="track"></span></span>
           </label>
-      </div>
-      <div class="panel" role="tabpanel" id="panel-layout" aria-labelledby="tab-layout" hidden>
+        </div>
+        <div class="panel" role="tabpanel" id="panel-layout" aria-labelledby="tab-layout" hidden>
           <section class="card" aria-labelledby="columnsTitle">
             <div class="card-head">
               <label id="columnsTitle" class="row-title" for="gridColumnsEnabled">Video grid columns</label>
-              <span class="switch"><input id="gridColumnsEnabled" type="checkbox" role="switch" checked /><span class="track"></span></span>
+              <span class="switch"><input id="gridColumnsEnabled" data-setting="gridColumnsEnabled" type="checkbox" role="switch" /><span class="track"></span></span>
             </div>
-            <div id="gridBody" class="grid-body">
+            <div class="grid-body" data-needs="gridColumnsEnabled">
               <div class="stepper-row">
                 <span class="row-desc">Columns per row</span>
                 <div class="stepper">
-                  <button id="decrement" class="icon-btn" type="button" aria-label="Fewer columns" data-tip="Fewer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v2H5z"/></svg></button>
-                  <input id="count" class="stepper-input" type="number" inputmode="numeric" min="1" max="10" value="4" aria-label="Number of columns" />
-                  <button id="increment" class="icon-btn" type="button" aria-label="More columns" data-tip="More"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
+                  <button id="decrement" class="icon-btn" type="button" aria-label="Fewer columns"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11h14v2H5z"/></svg></button>
+                  <input id="columns" data-setting="columns" class="stepper-input" type="number" inputmode="numeric" min="1" max="10" aria-label="Number of columns" />
+                  <button id="increment" class="icon-btn" type="button" aria-label="More columns"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg></button>
                 </div>
               </div>
-              <input id="slider" class="slider" type="range" min="1" max="10" step="1" value="4" aria-label="Number of columns" />
-              <div class="grid-foot">
-                <span class="scale" aria-hidden="true"><span>1</span><span>10</span></span>
-              </div>
-              <button id="reset" class="btn" type="button">Reset to default</button>
+              <input id="slider" class="slider" type="range" min="1" max="10" step="1" aria-label="Number of columns" />
+              <div class="scale" aria-hidden="true"><span>1</span><span>10</span></div>
+              <button id="resetColumns" class="btn" type="button">Reset to default</button>
             </div>
           </section>
-          <p id="note" class="note" role="status" aria-live="polite" hidden></p>
+          <p id="columnsNote" class="hint" role="status" hidden></p>
           <label class="row" for="hideSidebar">
-            <span class="row-text"><span class="row-title">Hide mini-sidebar</span><span class="row-desc" id="sidebarNote">Removes the collapsed sidebar (Home, Shorts, Subscriptions…); the menu button still opens the full sidebar.</span></span>
-            <span class="switch"><input id="hideSidebar" type="checkbox" role="switch" aria-describedby="sidebarNote" /><span class="track"></span></span>
+            <span class="row-text"><span class="row-title">Hide mini-sidebar</span><span class="row-desc" id="hideSidebarNote">Removes the narrow strip of icons. The menu button still works.</span></span>
+            <span class="switch"><input id="hideSidebar" data-setting="hideSidebar" type="checkbox" role="switch" aria-describedby="hideSidebarNote" /><span class="track"></span></span>
           </label>
+        </div>
       </div>
-      </div>
+
+      <footer class="foot">
+        <span id="pageInfo" class="foot-info"></span>
+        <button id="export" class="link" type="button">Export</button>
+        <button id="import" class="link" type="button">Import</button>
+        <button id="reset" class="link" type="button">Reset</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden />
+      </footer>
     </main>
 
-    <!-- Settings shared with content script -->
     <script src="../core/settings.js"></script>
-    <script type="module" src="popup.js"></script>
+    <script src="popup.js"></script>
   </body>
 </html>

@@ -1,98 +1,120 @@
-/** Shared defaults, limits and sanitizers used by both the popup and content script. */
+/** Every setting, its default and its validation. Shared by the popup, content script and service worker. */
 (function (global) {
   const YTC = (global.YTC = global.YTC || {});
 
-  YTC.MIN_COLUMNS = 1;
-  YTC.MAX_COLUMNS = 10;
-  YTC.DEFAULT_COLUMNS = 4;
+  const toggle = (initial) => ({
+    initial,
+    sanitize: (value) => (typeof value === 'boolean' ? value : initial),
+  });
 
-  YTC.DEFAULT_BLOCK_SHORTS = true;
-  YTC.sanitizeBlockShorts = (value) => value !== false;
+  const choice = (initial, options) => ({
+    initial,
+    options,
+    sanitize: (value) => (options.includes(String(value)) ? String(value) : initial),
+  });
 
-  YTC.DEFAULT_HIDE_EXPLORE_TOPICS = false;
-  YTC.sanitizeHideExploreTopics = (value) => value === true;
+  const count = (initial, min, max) => ({
+    initial,
+    min,
+    max,
+    sanitize(value) {
+      const n = typeof value === 'number' ? value : parseInt(String(value ?? ''), 10);
+      return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : initial;
+    },
+  });
 
-  YTC.DEFAULT_HIDE_MEMBERSHIPS = false;
-  YTC.sanitizeHideMemberships = (value) => value === true;
+  const MAX_ENTRY_LENGTH = 100;
 
-  YTC.DEFAULT_HIDE_MIXES = false;
-  YTC.sanitizeHideMixes = (value) => value === true;
+  /** One entry per line. Blank lines and repeats are dropped; the user's order is kept. */
+  const list = () => ({
+    initial: [],
+    sanitize(value) {
+      const lines = Array.isArray(value) ? value : typeof value === 'string' ? value.split(/\r?\n/) : [];
+      const seen = new Set();
+      const result = [];
+      for (const line of lines) {
+        if (typeof line !== 'string') continue;
+        const entry = line.replace(/\s+/g, ' ').trim().slice(0, MAX_ENTRY_LENGTH);
+        const key = entry.toLowerCase();
+        if (!entry || seen.has(key)) continue;
+        seen.add(key);
+        result.push(entry);
+      }
+      return result;
+    },
+  });
 
-  YTC.DEFAULT_HIDE_LIVE_STREAMS = false;
-  YTC.sanitizeHideLiveStreams = (value) => value === true;
+  YTC.SETTINGS = {
+    enabled: toggle(true),
 
-  YTC.DEFAULT_HIDE_STARTED_VIDEOS = false;
-  YTC.sanitizeHideStartedVideos = (value) => value === true;
+    // Feed
+    blockShorts: toggle(true),
+    shortsLinks: choice('home', ['home', 'player']),
+    hideHomeFeed: toggle(false),
+    hideFilterChips: toggle(false),
+    hideExploreTopics: toggle(false),
+    hideMemberships: toggle(false),
+    hidePosts: toggle(false),
+    hidePlayables: toggle(false),
+    hideHoverPreviews: toggle(false),
+    hideMixes: toggle(false),
+    hidePlaylists: toggle(false),
+    hideLiveStreams: toggle(false),
+    hideUpcoming: toggle(false),
+    hideMembersOnly: toggle(false),
+    hideStartedVideos: toggle(false),
+    startedThreshold: choice('0', ['0', '25', '50', '90']),
 
-  YTC.DEFAULT_HIDE_PLAYLISTS = false;
-  YTC.sanitizeHidePlaylists = (value) => value === true;
+    // Watch
+    videoQuality: choice('auto', ['auto', 'highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny']),
+    playbackSpeed: choice('default', ['default', '0.75', '1', '1.25', '1.5', '1.75', '2']),
+    theaterMode: toggle(false),
+    disableAutoplay: toggle(false),
+    hideComments: toggle(false),
+    hideRecommendations: toggle(false),
+    hideLiveChat: toggle(false),
+    hideEndScreen: toggle(false),
+    hideAmbientMode: toggle(false),
+    hideInfoCards: toggle(false),
 
-  YTC.DEFAULT_HIDE_COMMENTS = false;
-  YTC.sanitizeHideComments = (value) => value === true;
+    // Blocklist
+    blockedWords: list(),
+    blockedChannels: list(),
 
-  YTC.DEFAULT_HIDE_RECOMMENDATIONS = false;
-  YTC.sanitizeHideRecommendations = (value) => value === true;
+    // Navbar
+    showNavbarSettings: toggle(false),
+    hideCreateButton: toggle(false),
+    hideVoiceSearch: toggle(false),
+    hideNotifications: toggle(false),
+    hideCountryCode: toggle(false),
 
-  YTC.DEFAULT_HIDE_END_SCREEN = false;
-  YTC.sanitizeHideEndScreen = (value) => value === true;
+    // Layout
+    gridColumnsEnabled: toggle(true),
+    columns: count(4, 1, 10),
+    hideSidebar: toggle(false),
+  };
 
-  YTC.DEFAULT_HIDE_FILTER_CHIPS = false;
-  YTC.sanitizeHideFilterChips = (value) => value === true;
+  YTC.defaults = () => Object.fromEntries(
+    Object.entries(YTC.SETTINGS).map(([key, { initial }]) => [key, Array.isArray(initial) ? [...initial] : initial]),
+  );
 
-  YTC.DEFAULT_HIDE_SIDEBAR = false;
-  YTC.sanitizeHideSidebar = (value) => value === true;
+  YTC.sanitize = (key, value) => YTC.SETTINGS[key].sanitize(value);
 
-  YTC.DEFAULT_GRID_COLUMNS_ENABLED = true;
-  YTC.sanitizeGridColumnsEnabled = (value) => value !== false;
+  /** Returns a complete, valid settings object. Unknown keys are dropped, missing ones get defaults. */
+  YTC.sanitizeAll = (values) => {
+    const source = values && typeof values === 'object' ? values : {};
+    return Object.fromEntries(
+      Object.entries(YTC.SETTINGS).map(([key, setting]) => [key, setting.sanitize(source[key])]),
+    );
+  };
 
-  YTC.DEFAULT_HIDE_VOICE_SEARCH = false;
-  YTC.sanitizeHideVoiceSearch = (value) => value === true;
-
-  YTC.DEFAULT_HIDE_CREATE_BUTTON = false;
-  YTC.sanitizeHideCreateButton = (value) => value === true;
-
-  YTC.DEFAULT_HIDE_NOTIFICATIONS = false;
-  YTC.sanitizeHideNotifications = (value) => value === true;
-
-  YTC.DEFAULT_HIDE_COUNTRY_CODE = false;
-  YTC.sanitizeHideCountryCode = (value) => value === true;
-
-  YTC.DEFAULT_SHOW_NAVBAR_SETTINGS = false;
-  YTC.sanitizeShowNavbarSettings = (value) => value === true;
-
-  YTC.DEFAULT_HIDE_HOVER_PREVIEWS = false;
-  YTC.sanitizeHideHoverPreviews = (value) => value === true;
-
-  YTC.DEFAULT_HIDE_AMBIENT_MODE = false;
-  YTC.sanitizeHideAmbientMode = (value) => value === true;
-
-  YTC.DEFAULT_HIDE_INFO_CARDS = false;
-  YTC.sanitizeHideInfoCards = (value) => value === true;
-
-  YTC.PLAYBACK_SPEEDS = ['default', '0.75', '1', '1.25', '1.5', '1.75', '2'];
-  YTC.DEFAULT_PLAYBACK_SPEED = 'default';
-  YTC.sanitizePlaybackSpeed = (value) => (YTC.PLAYBACK_SPEEDS.includes(String(value)) ? String(value) : YTC.DEFAULT_PLAYBACK_SPEED);
-
-  /** YouTube player quality ids, highest first. 'auto' leaves YouTube in charge. */
-  YTC.VIDEO_QUALITIES = ['auto', 'highres', 'hd2160', 'hd1440', 'hd1080', 'hd720', 'large', 'medium', 'small', 'tiny'];
-  YTC.DEFAULT_VIDEO_QUALITY = 'auto';
-  YTC.sanitizeVideoQuality = (value) => (YTC.VIDEO_QUALITIES.includes(value) ? value : YTC.DEFAULT_VIDEO_QUALITY);
-
-  /** Below this card width thumbnails stop being recognisable, so we clamp. */
+  /** Below this card width thumbnails stop being recognisable, so columns are clamped to fit. */
   YTC.MIN_CARD_WIDTH = 150;
 
-  YTC.sanitizeColumns = function sanitizeColumns(value) {
-    const n = typeof value === 'number' ? value : parseInt(String(value ?? ''), 10);
-    if (!Number.isFinite(n)) return YTC.DEFAULT_COLUMNS;
-    return Math.min(YTC.MAX_COLUMNS, Math.max(YTC.MIN_COLUMNS, Math.round(n)));
-  };
-
-  /** Returns the actual column count after clamping for available width. */
-  YTC.effectiveColumns = function effectiveColumns(desired, availableWidth) {
-    const columns = YTC.sanitizeColumns(desired);
+  YTC.effectiveColumns = (desired, availableWidth) => {
+    const columns = YTC.sanitize('columns', desired);
     const width = Number(availableWidth);
     if (!Number.isFinite(width) || width <= 0) return columns;
-    const maxThatFit = Math.floor(width / YTC.MIN_CARD_WIDTH);
-    return Math.max(YTC.MIN_COLUMNS, Math.min(columns, maxThatFit));
+    return Math.max(1, Math.min(columns, Math.floor(width / YTC.MIN_CARD_WIDTH)));
   };
-})(window);
+})(globalThis);
